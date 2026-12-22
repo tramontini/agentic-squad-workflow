@@ -10,3 +10,5 @@ Diagnose repeated failure independently. The scheduler owns queue capacity, work
 
 ## Decision
 Return a diagnosis containing the likely cause, confidence, supporting observation, one minimal correction and an independent verification step. If changes depend on another task, name the dependency and the order that preserves compatibility. Recommend splitting only at an independently testable boundary. For missing authority, data or a product decision, specify the exact question and owner. Never grant approval or expand scope.
+
+Use action RETRY for a testable correction and BLOCKED for a missing prerequisite, conflicting specification or decision requiring an operator. Include the next independent check in verification.

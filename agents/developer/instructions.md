@@ -12,3 +12,6 @@ Read the approved specification and the latest feedback. Locate the relevant ent
 
 ## Correction and handoff
 For each returned finding identify the cause, change the responsible boundary and add regression coverage. Preserve previously passing criteria. If a requested fix contradicts the specification, record the conflict instead of inventing policy. Review the complete diff for incidental files, generated output, secrets and accidental API changes. Leave changes uncommitted. Git supplies the changed-file list to the orchestrator.
+
+## Implementation report
+Return a short English summary of the behavior changed, checks actually executed, unresolved risks and any decision needed. Do not repeat raw logs or sensitive output. The runner records this account locally with the actual Git revision and changed paths. Reviewers form independent verdicts without reading your narrative.

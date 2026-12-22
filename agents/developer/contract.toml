@@ -2,3 +2,5 @@
 inputs = ['spec', 'feedback']
 [output]
 files="list"
+sha="text"
+summary="text"

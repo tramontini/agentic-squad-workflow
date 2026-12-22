@@ -2,3 +2,5 @@
 inputs = ['spec', 'feedback']
 [output]
 diagnosis="text"
+action="text"
+verification="text"

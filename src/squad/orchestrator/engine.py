@@ -55,6 +55,8 @@ class Job:
                 memory=memory.read_text() if memory.exists() else "",
             )
             spec = agent.validate(self.providers.invoke(planner, prompt))
+            if spec["questions"]:
+                raise ValueError("Planning blocked. " + " | ".join(spec["questions"]))
             spec["request"] = row["task"]
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(spec, ensure_ascii=False, indent=2))
@@ -74,17 +76,39 @@ class Job:
                     coordinator.prompt(context=self.context, **context),
                 )
             )
-            context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
+            if result["action"] != "RETRY":
+                raise ValueError(
+                    "Diagnosis blocked. "
+                    + result["diagnosis"]
+                    + " "
+                    + result["verification"]
+                )
+            context["feedback"] += (
+                "\nDiagnosis: "
+                + result["diagnosis"]
+                + "\nVerify: "
+                + result["verification"]
+            )
         developer = Agent(flow.implementer)
         prompt = developer.prompt(context=self.context, **context)
         route = "escalation" if n >= flow.escalate_at else flow.implementer
         self.reserve(route)
         self.task.save(state="DEV", attempt=n)
-        self.providers.invoke(route, prompt)
+        summary = self.providers.invoke(route, prompt)
         sha = self.workspace.commit(sha, commit_message(spec, self.id, n))
         files = self.workspace.git("diff", "--name-only", r["base"], sha).splitlines()
         if files:
-            developer.validate({"files": files})
+            handoff = developer.validate(
+                {
+                    "files": files,
+                    "sha": sha,
+                    "summary": summary.strip() or "Adapter returned no narrative.",
+                }
+            )
+            (self.folder / f"implementation-{n}.md").write_text(
+                "# Implementation handoff\n\n"
+                + json.dumps(handoff, ensure_ascii=False, indent=2)
+            )
         self.task.save(sha=sha, pending=1)
         return sha
 

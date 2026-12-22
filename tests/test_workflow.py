@@ -41,7 +41,7 @@ class Workflow(unittest.TestCase):
         self.fake(
             "codex",
             """case "$(cat)" in
-            *Write*SDD*) echo '{"objective":"x","scope":"x","constraints":"x","commit":"feat: add task filtering","criteria":["ok"]}' ;;
+            *Write*SDD*) echo '{"risks":[],"questions":[],"rollback":"revert","verification":["test result"],"objective":"x","scope":"x","constraints":"x","commit":"feat: add task filtering","criteria":["ok"]}' ;;
             *) echo '{"verdict":"APPROVED","summary":"Result file created","criteria":[{"id":"AC01","status":"PASS","expected":"Output file exists","observed":"test -f result exited successfully","evidence":["T1"]}],"limitations":[],"findings":[],"requires_human_review":false}' ;;
         esac""",
         )
@@ -186,7 +186,7 @@ class Workflow(unittest.TestCase):
             .read_text()
             .replace(
                 "            *) echo",
-                """            coordinator.*) echo '{"diagnosis":"missing file"}' ;;
+                """            coordinator.*) echo '{"diagnosis":"missing file","action":"RETRY","verification":"check result"}' ;;
             developer.*) touch result ;;
             *) echo""",
             ),
