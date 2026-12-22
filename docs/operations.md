@@ -135,4 +135,4 @@ Earlier saved plans remain readable. Old boolean verdicts cannot authorize publi
 
 ## Development
 
-Run `python3 -m unittest -v` in this directory. Tests use temporary repositories and simulated agents offline. Follow [the project conventions](AGENTS.md).
+Run `python3 -m unittest -v` from the repository root. Tests use temporary repositories and simulated agents offline. Follow [the project conventions](../AGENTS.md).
