@@ -1,3 +1,4 @@
+# L2 runs QA and code review in parallel.
 planner = "architect"
 implementer = "developer"
 diagnostician = "coordinator"

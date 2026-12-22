@@ -1,3 +1,4 @@
+# Security review inputs and required output fields.
 inputs = ['spec', 'base', 'sha', 'tests']
 [output]
 approved="bool"

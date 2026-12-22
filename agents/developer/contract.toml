@@ -1,3 +1,4 @@
+# Implementation inputs and required output fields.
 inputs = ['spec', 'feedback']
 [output]
 files="list"

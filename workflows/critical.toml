@@ -1,3 +1,4 @@
+# L3 adds security review and requires human approval.
 planner = "architect"
 implementer = "developer"
 diagnostician = "coordinator"

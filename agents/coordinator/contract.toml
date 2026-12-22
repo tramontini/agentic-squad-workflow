@@ -1,3 +1,4 @@
+# Failure diagnosis inputs and required output fields.
 inputs = ['spec', 'feedback']
 [output]
 diagnosis="text"

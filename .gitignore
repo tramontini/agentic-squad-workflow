@@ -1,3 +1,4 @@
+# Exclude local caches, credentials and operating system files.
 __pycache__/
 .ruff_cache/
 

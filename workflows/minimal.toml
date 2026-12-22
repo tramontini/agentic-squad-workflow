@@ -1,3 +1,4 @@
+# L0 runs tests without agent review.
 planner = "architect"
 implementer = "developer"
 diagnostician = "coordinator"

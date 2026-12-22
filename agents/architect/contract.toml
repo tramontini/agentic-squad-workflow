@@ -1,3 +1,4 @@
+# Specification planning inputs and required output fields.
 inputs = ['request', 'memory']
 [output]
 objective="text"

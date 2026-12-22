@@ -1,3 +1,4 @@
+# L1 adds code review after tests.
 planner = "architect"
 implementer = "developer"
 diagnostician = "coordinator"
