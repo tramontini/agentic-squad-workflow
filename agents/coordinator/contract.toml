@@ -1,0 +1,3 @@
+inputs = ['spec', 'feedback']
+[output]
+diagnosis="text"

@@ -1,0 +1,7 @@
+inputs = ['request', 'memory']
+[output]
+objective="text"
+scope="text"
+constraints="text"
+criteria="list"
+commit="text"

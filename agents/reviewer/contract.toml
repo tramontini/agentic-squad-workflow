@@ -1,0 +1,4 @@
+inputs = ['spec', 'base', 'sha', 'tests']
+[output]
+approved="bool"
+evidence="list"
