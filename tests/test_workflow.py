@@ -200,3 +200,51 @@ class Workflow(unittest.TestCase):
         self.fake("gh", 'echo \'{"title":"Payment","body":"change"}\'')
         self.call(CLI, "run", "--issue", "42", "--enqueue")
         self.assertIn("QUEUED L3", self.call(CLI, "status"))
+
+    def test_blocked_review_resume(self):
+        """Retry missing evidence without invoking the developer a second time."""
+        original = (self.root / "codex").read_text()
+        blocked = (
+            original.replace('"APPROVED"', '"BLOCKED"')
+            .replace('"PASS"', '"BLOCKED"')
+            .replace('"limitations":[]', '"limitations":["Missing fixture"]')
+            .replace('["T1"]', "[]")
+        )
+        self.fake("codex", blocked)
+        self.assertIn("Missing fixture", self.call(CLI, "run", "endpoint", fail=True))
+        self.assertIn("BLOCKED L2 1", self.call(CLI, "status"))
+        self.fake("codex", original)
+        self.assertIn("READY", self.call(CLI, "resume", "1"))
+        self.assertEqual((self.home / "1/src/result").read_text(), "ok\n")
+
+    def test_planning_question(self):
+        """Prevent implementation while a product decision is missing."""
+        self.fake(
+            "codex",
+            (self.root / "codex")
+            .read_text()
+            .replace('"questions":[]', '"questions":["Which rounding rule?"]'),
+        )
+        self.assertIn(
+            "Which rounding rule?", self.call(CLI, "run", "endpoint", fail=True)
+        )
+        self.assertIn("BLOCKED L2 0", self.call(CLI, "status"))
+        self.assertFalse((self.home / "1/src/result").exists())
+
+    def test_sensitive_context_and_handoff(self):
+        """Check the file delivered to the developer and the recorded Git outcome."""
+        self.call(CLI, "run", "Implement Go payment API")
+        folder = self.home / "1"
+        prompt = (folder / "request.md").read_text()
+        self.assertIn("Payment processing", prompt)
+        self.assertIn("Go service changes", prompt)
+        self.assertNotIn("React Native", prompt)
+        sha = self.call("git", "-C", str(folder / "src"), "rev-parse", "HEAD").strip()
+        self.assertIn(sha, (folder / "implementation-1.md").read_text())
+
+    def test_changed_plan_invalidates_approval(self):
+        """Keep draft publication blocked after a specification edit."""
+        self.call(CLI, "run", "endpoint")
+        path = self.home / "1/spec.json"
+        path.write_text(path.read_text().replace('"ok"', '"different"'))
+        self.assertIn("Resume", self.call(CLI, "draft", "1", fail=True))
