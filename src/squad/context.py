@@ -121,6 +121,31 @@ def detect(tree):
     return found
 
 
+def project_skills(home, cfg):
+    """Resolve explicitly configured local notes without accepting arbitrary paths."""
+    skills = cfg.get("project_skills", {})
+    if not isinstance(skills, dict):
+        raise TypeError("Use a project_skills table")
+    result = {}
+    for name, terms in skills.items():
+        if not re.fullmatch("[a-z0-9]+(?:-[a-z0-9]+)*", name) or name in TOPICS:
+            raise ValueError(f"Choose a unique lowercase skill name: {name}")
+        if (
+            not isinstance(terms, list)
+            or not terms
+            or not all(isinstance(t, str) and t.strip() for t in terms)
+        ):
+            raise ValueError(f"Set trigger words for {name}")
+        path = home / "skills" / name / "SKILL.md"
+        if (
+            not path.is_file()
+            or path.resolve() != home.resolve() / "skills" / name / "SKILL.md"
+        ):
+            raise ValueError(f"Create a local skill file at {path} without symlinks")
+        result[path] = terms
+    return result
+
+
 class Context:
     """Build deterministic role-specific guidance for one checked-out task."""
 
@@ -131,6 +156,11 @@ class Context:
         if type(self.limit) is not int or self.limit < 0:
             raise ValueError("context_chars must be a nonnegative integer")
         self.task = task
+        self.local = [
+            path
+            for path, terms in project_skills(home, cfg).items()
+            if any(matches(re.escape(term), task) for term in terms)
+        ]
         explicit = {key for key, pattern in TOPICS.items() if matches(pattern, task)}
         if re.search(r"\bGo\b(?! to\b)", task):
             explicit.add("go")
@@ -185,7 +215,7 @@ class Context:
         if role in {"architect", "developer", "reviewer", "qa"}:
             names.extend(self.extra)
         paths = [ROOT / "agents" / "checklists" / (key + ".md") for key in checks]
-        sections = []
+        sections = list(self.local)
         for name in names:
             path = ROOT / "skills" / name / "SKILL.md"
             if name in self.primary:

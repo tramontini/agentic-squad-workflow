@@ -249,3 +249,15 @@ class Workflow(unittest.TestCase):
         path = self.home / "1/spec.json"
         path.write_text(path.read_text().replace('"ok"', '"different"'))
         self.assertIn("Resume", self.call(CLI, "draft", "1", fail=True))
+
+    def test_doctor_and_repeated_init(self):
+        """Local diagnostics and reinitialization preserve operator settings."""
+        settings = self.config.read_text()
+        self.call(CLI, "init")
+        self.assertEqual(self.config.read_text(), settings)
+        self.assertIn("Local checks passed", self.call(CLI, "doctor"))
+        self.config.write_text(
+            settings.replace('["test","-f","result"]', '["missing-squad-test-command"]')
+        )
+        self.assertIn("Missing executable", self.call(CLI, "doctor", fail=True))
+        self.assertFalse((self.home / "1").exists())

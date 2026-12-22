@@ -2,7 +2,7 @@
 
 import shutil
 
-from .context import TOPICS
+from .context import TOPICS, project_skills
 from .integrations.process import execute
 from .orchestrator.budget import rate
 from .orchestrator.workflow import Workflow
@@ -33,6 +33,7 @@ def validate_config(cfg):
 def check(root, home, cfg):
     """Verify Git, test commands and every configured workflow locally."""
     validate_config(cfg)
+    project_skills(home, cfg)
     execute(["git", "rev-parse", "--verify", "HEAD"], root)
     for identity in ("GIT_AUTHOR_IDENT", "GIT_COMMITTER_IDENT"):
         execute(["git", "var", identity], root)

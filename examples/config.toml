@@ -28,3 +28,7 @@ default = "codex"
 
 [models]
 # reviewer = "your-installed-model"
+
+# Optional local skill at skills/inventory/SKILL.md beside this config.
+# [project_skills]
+# inventory = ["warehouse", "stock level"]
