@@ -8,6 +8,7 @@ import time
 from ..integrations.git import Worktree, commit_message
 from ..integrations.github import publish
 from ..integrations.process import execute
+from ..providers.router import Providers
 from ..registry import Agent
 from ..storage.repository import Task
 from ..validation.contracts import valid
@@ -26,29 +27,22 @@ class Job:
         self.tree = self.folder / "src"
         self.workspace = Worktree(self.tree, f"codex/squad-{number}")
 
-    def reserve(self, *models):
-        reserve(self.task, self.cfg, *models)
+        self.providers = Providers(cfg, self.tree)
 
-    def gpt(self, prompt, write=False):
-        mode = "workspace-write" if write else "read-only"
-        return execute(
-            ["codex", "-a", "never", "exec", "--ephemeral", "--sandbox", mode, "-"],
-            self.tree,
-            prompt,
-            self.cfg["timeout"],
-        )
+    def reserve(self, *roles):
+        reserve(self.task, self.cfg, *(self.providers.route(role) for role in roles))
 
     def plan(self, row):
         path = self.folder / "spec.json"
         if not path.exists():
-            self.reserve("gpt")
+            self.reserve("architect")
             memory = self.home / "memory.md"
             agent = Agent("architect")
             prompt = agent.prompt(
                 request=row["task"],
                 memory=memory.read_text() if memory.exists() else "",
             )
-            spec = agent.validate(self.gpt(prompt))
+            spec = agent.validate(self.providers.invoke("architect", prompt))
             spec["request"] = row["task"]
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(spec, ensure_ascii=False, indent=2))
@@ -84,27 +78,20 @@ class Job:
                     raise ValueError("Attempt limit reached")
                 context = dict(spec=json.loads(spec), feedback=r["feedback"])
                 if n == 3:
-                    self.reserve("gpt")
+                    self.reserve("coordinator")
                     coordinator = Agent("coordinator")
                     result = coordinator.validate(
-                        self.gpt(coordinator.prompt(**context))
+                        self.providers.invoke(
+                            "coordinator", coordinator.prompt(**context)
+                        )
                     )
                     context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
                 developer = Agent("developer")
                 prompt = developer.prompt(**context)
-                model = "gpt" if n >= 4 else "deepseek"
-                self.reserve(model)
+                route = "escalation" if n >= 4 else "developer"
+                self.reserve(route)
                 self.task.save(state="DEV", attempt=n)
-                if model == "gpt":
-                    self.gpt("Implement: " + prompt, True)
-                else:
-                    request = self.folder / "request.md"
-                    request.write_text(prompt)
-                    execute(
-                        [*self.cfg["developer"], str(request)],
-                        self.tree,
-                        timeout=self.cfg["timeout"],
-                    )
+                self.providers.invoke(route, prompt)
                 sha = self.workspace.commit(sha, commit_message(spec, self.id, n))
                 files = self.workspace.git(
                     "diff", "--name-only", r["base"], sha
@@ -131,10 +118,8 @@ class Job:
                 continue
             self.workspace.check_head(sha)
             self.task.save(state="REVIEW")
-            self.reserve(*(["gpt"] * len(roles)))
-            reports = review(
-                roles, lambda role, prompt: self.gpt(prompt), spec, r["base"], sha, logs
-            )
+            self.reserve(*roles)
+            reports = review(roles, self.providers.invoke, spec, r["base"], sha, logs)
             self.workspace.check_head(sha)
             record(self.folder, sha, logs, reports)
             if all(item["approved"] for item in reports.values()):
