@@ -7,6 +7,7 @@ import subprocess
 import sys
 import time
 
+from ..context import Context
 from ..integrations.git import Worktree, commit_message
 from ..integrations.github import publish
 from ..integrations.process import execute
@@ -48,6 +49,7 @@ class Job:
             memory = self.home / "memory.md"
             agent = Agent(planner)
             prompt = agent.prompt(
+                context=self.context,
                 request=row["task"],
                 memory=memory.read_text() if memory.exists() else "",
             )
@@ -66,11 +68,14 @@ class Job:
             self.reserve(flow.diagnostician)
             coordinator = Agent(flow.diagnostician)
             result = coordinator.validate(
-                self.providers.invoke(flow.diagnostician, coordinator.prompt(**context))
+                self.providers.invoke(
+                    flow.diagnostician,
+                    coordinator.prompt(context=self.context, **context),
+                )
             )
             context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
         developer = Agent(flow.implementer)
-        prompt = developer.prompt(**context)
+        prompt = developer.prompt(context=self.context, **context)
         route = "escalation" if n >= flow.escalate_at else flow.implementer
         self.reserve(route)
         self.task.save(state="DEV", attempt=n)
@@ -93,6 +98,7 @@ class Job:
             self.providers.route(role)
         self.workspace.create(self.root, r["base"])
         self.workspace.check_head(r["sha"])
+        self.context = Context(self.tree, r["task"], self.cfg, self.home)
         self.task.save(state="PLAN")
         spec = self.plan(r, flow.planner)
         while True:
@@ -124,7 +130,9 @@ class Job:
             self.workspace.check_head(sha)
             self.task.save(state="REVIEW")
             self.reserve(*roles)
-            reports = review(roles, self.providers.invoke, spec, r["base"], sha, logs)
+            reports = review(
+                roles, self.providers.invoke, spec, r["base"], sha, logs, self.context
+            )
             self.workspace.check_head(sha)
             record(self.folder, sha, logs, reports)
             if all(item["approved"] for item in reports.values()):

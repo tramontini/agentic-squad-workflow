@@ -27,11 +27,13 @@ class Agent:
             folder / "instructions.md"
         ).read_text()
 
-    def prompt(self, **inputs):
+    def prompt(self, *, context=None, **inputs):
         """Check input field names and assemble the prompt with its output requirements."""
         if inputs.keys() != self.inputs:
             raise ValueError(f"Invalid inputs for {self.role}")
         text = f"{self.role}. {self.instructions}"
+        if context is not None:
+            text += context.select(self.role)
         if self.role != "developer":
             text += (
                 "\nReturn only a JSON object. Types: text = nonempty string, list = nonempty array of nonempty strings, bool = boolean. Required fields: "

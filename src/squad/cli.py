@@ -24,6 +24,7 @@ budget_usd = 5.0
 gpt_usd = 0.50
 deepseek_usd = 0.10
 parallel = 3
+context_chars = 6000
 """
 
 
