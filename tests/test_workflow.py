@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-CLI = Path(__file__).resolve().with_name("squad")
+CLI = Path(__file__).resolve().parents[1] / "squad"
 
 
 class Workflow(unittest.TestCase):
