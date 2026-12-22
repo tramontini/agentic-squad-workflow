@@ -123,3 +123,67 @@ class Workflow(unittest.TestCase):
         )
         self.assertIn("Invalid report", self.call(CLI, "run", "endpoint", fail=True))
         self.assertIn("BLOCKED", self.call(CLI, "status"))
+
+    def test_stale_critical_approval(self):
+        import json
+
+        self.call(CLI, "run", "payment", "--level", "0")
+        folder = self.home / "1"
+        path = next(folder.glob("*-*.json"))
+        report = json.loads(path.read_text())
+        sha = report["sha"]
+        del report["reports"]["security"]
+        path.write_text(json.dumps(report))
+        self.assertIn(
+            "Resume", self.call(CLI, "draft", "1", "--approve", sha, fail=True)
+        )
+        self.assertIn("HUMAN", self.call(CLI, "resume", "1"))
+        self.assertEqual((folder / "src/result").read_text(), "ok\n")
+        self.assertEqual(len(list(folder.glob("*-*.json"))), 2)
+        remote = self.root / "remote.git"
+        self.call("git", "init", "--bare", str(remote))
+        self.call("git", "remote", "add", "origin", str(remote))
+        self.fake("gh", 'test "$1 $2 $3" = "pr create --draft"')
+        self.call(CLI, "draft", "1", "--approve", sha)
+        self.assertIn("DRAFT", self.call(CLI, "status"))
+        self.assertEqual(
+            self.call(
+                "git", "--git-dir", str(remote), "rev-parse", "refs/heads/codex/squad-1"
+            ).strip(),
+            sha,
+        )
+
+    def test_optional_documenter(self):
+        import json
+
+        override = self.home / "workflows"
+        override.mkdir()
+        source = (CLI.parent / "workflows/standard.toml").read_text()
+        (override / "standard.toml").write_text(
+            source.replace("'reviewer'", "'reviewer','documenter'")
+        )
+        self.call(CLI, "run", "endpoint")
+        report = json.loads(next((self.home / "1").glob("*-*.json")).read_text())
+        self.assertIn("documenter", report["reports"])
+
+    def test_escalation(self):
+        self.fake("dev", "echo attempt >> marker")
+        self.fake(
+            "codex",
+            (self.root / "codex")
+            .read_text()
+            .replace(
+                "            *) echo",
+                """            coordinator.*) echo '{"diagnosis":"missing file"}' ;;
+            developer.*) touch result ;;
+            *) echo""",
+            ),
+        )
+        self.call(CLI, "run", "typo")
+        self.assertIn("READY L0 4", self.call(CLI, "status"))
+        self.assertIn("missing file", (self.home / "1/request.md").read_text())
+
+    def test_issue(self):
+        self.fake("gh", 'echo \'{"title":"Payment","body":"change"}\'')
+        self.call(CLI, "run", "--issue", "42", "--enqueue")
+        self.assertIn("QUEUED L3", self.call(CLI, "status"))
