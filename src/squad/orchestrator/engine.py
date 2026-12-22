@@ -15,6 +15,7 @@ from ..validation.contracts import valid
 from ..validation.evidence import record
 from ..validation.gates import review
 from .budget import reserve
+from .workflow import Workflow
 
 
 class Job:
@@ -32,17 +33,17 @@ class Job:
     def reserve(self, *roles):
         reserve(self.task, self.cfg, *(self.providers.route(role) for role in roles))
 
-    def plan(self, row):
+    def plan(self, row, planner):
         path = self.folder / "spec.json"
         if not path.exists():
-            self.reserve("architect")
+            self.reserve(planner)
             memory = self.home / "memory.md"
-            agent = Agent("architect")
+            agent = Agent(planner)
             prompt = agent.prompt(
                 request=row["task"],
                 memory=memory.read_text() if memory.exists() else "",
             )
-            spec = agent.validate(self.providers.invoke("architect", prompt))
+            spec = agent.validate(self.providers.invoke(planner, prompt))
             spec["request"] = row["task"]
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(spec, ensure_ascii=False, indent=2))
@@ -62,12 +63,14 @@ class Job:
         r = self.task.row()
         if not self.cfg["tests"] or not all(valid(cmd) for cmd in self.cfg["tests"]):
             raise ValueError(f"Configure tests in {self.home / 'config.toml'}")
+        flow = Workflow.load(r["level"], self.home)
+        roles = flow.parallel_reviews
+        for role in [flow.planner, flow.implementer, flow.diagnostician, *roles]:
+            self.providers.route(role)
         self.workspace.create(self.root, r["base"])
         self.workspace.check_head(r["sha"])
         self.task.save(state="PLAN")
-        spec = self.plan(r)
-        level = r["level"]
-        roles = ["qa", "reviewer"] if level >= 2 else ["reviewer"] if level else []
+        spec = self.plan(r, flow.planner)
         while True:
             r = self.task.row()
             sha = r["sha"]
@@ -77,18 +80,18 @@ class Job:
                 if n > self.cfg["attempts"]:
                     raise ValueError("Attempt limit reached")
                 context = dict(spec=json.loads(spec), feedback=r["feedback"])
-                if n == 3:
-                    self.reserve("coordinator")
-                    coordinator = Agent("coordinator")
+                if n == flow.diagnose_at:
+                    self.reserve(flow.diagnostician)
+                    coordinator = Agent(flow.diagnostician)
                     result = coordinator.validate(
                         self.providers.invoke(
-                            "coordinator", coordinator.prompt(**context)
+                            flow.diagnostician, coordinator.prompt(**context)
                         )
                     )
                     context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
-                developer = Agent("developer")
+                developer = Agent(flow.implementer)
                 prompt = developer.prompt(**context)
-                route = "escalation" if n >= 4 else "developer"
+                route = "escalation" if n >= flow.escalate_at else flow.implementer
                 self.reserve(route)
                 self.task.save(state="DEV", attempt=n)
                 self.providers.invoke(route, prompt)
@@ -124,7 +127,9 @@ class Job:
             record(self.folder, sha, logs, reports)
             if all(item["approved"] for item in reports.values()):
                 self.task.save(
-                    state="HUMAN" if level == 3 else "READY", feedback="", pending=0
+                    state="HUMAN" if flow.human_approval else "READY",
+                    feedback="",
+                    pending=0,
                 )
                 return
             self.task.save(feedback=json.dumps(reports, ensure_ascii=False), pending=0)
@@ -141,7 +146,7 @@ class Job:
                     row["state"] == "HUMAN" and approval != row["sha"]
                 ):
                     raise ValueError(
-                        "Requires READY or human approval via --approve SHA for L3"
+                        "Requires READY or human approval via --approve SHA"
                     )
                 self.workspace.check_head(row["sha"])
                 print(publish(self.tree, self.workspace.branch, row["sha"]))

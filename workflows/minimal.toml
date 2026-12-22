@@ -1,0 +1,7 @@
+planner = "architect"
+implementer = "developer"
+diagnostician = "coordinator"
+diagnose_at = 3
+escalate_at = 4
+parallel_reviews = []
+human_approval = false
