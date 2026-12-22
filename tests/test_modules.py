@@ -45,10 +45,10 @@ class Modules(unittest.TestCase):
 
         flow = Workflow.load(3, self.home)
         for change in [
-            dict(human_approval=False),
-            dict(parallel_reviews=["qa", "reviewer"]),
-            dict(parallel_reviews=flow.parallel_reviews + ["developer"]),
-            dict(planner="developer"),
+            {"human_approval": False},
+            {"parallel_reviews": ["qa", "reviewer"]},
+            {"parallel_reviews": flow.parallel_reviews + ["developer"]},
+            {"planner": "developer"},
         ]:
             with self.assertRaises(ValueError):
                 replace(flow, **change).check(3)

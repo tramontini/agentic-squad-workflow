@@ -53,7 +53,7 @@ class Job:
 
     def implement(self, flow, r, spec, n):
         sha = r["sha"]
-        context = dict(spec=json.loads(spec), feedback=r["feedback"])
+        context = {"spec": json.loads(spec), "feedback": r["feedback"]}
         if n == flow.diagnose_at:
             self.reserve(flow.diagnostician)
             coordinator = Agent(flow.diagnostician)
