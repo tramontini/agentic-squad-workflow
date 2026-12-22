@@ -1,3 +1,5 @@
+"""Exercise CLI workflows with temporary Git repositories and fake agents."""
+
 import os
 import subprocess
 import sys
@@ -9,7 +11,10 @@ CLI = Path(__file__).resolve().parents[1] / "squad"
 
 
 class Workflow(unittest.TestCase):
+    """Test the task lifecycle through the command-line interface."""
+
     def setUp(self):
+        """Create a clean repository with local test commands and simulated providers."""
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
@@ -43,11 +48,13 @@ class Workflow(unittest.TestCase):
         self.fake("gh", "exit 99")
 
     def fake(self, name, body):
+        """Install a temporary executable in the test command path."""
         path = self.root / name
         path.write_text("#!/bin/sh\n" + body + "\n")
         path.chmod(0o755)
 
     def call(self, *args, fail=False):
+        """Run a command and assert its expected success or failure."""
         p = subprocess.run(
             args,
             check=False,
@@ -60,6 +67,7 @@ class Workflow(unittest.TestCase):
         return p.stdout + p.stderr
 
     def test_queue(self):
+        """Verify parallel execution, isolation and publication safeguards."""
         for task in ["endpoint", "payment"]:
             self.call(CLI, "run", task, "--enqueue")
         self.call(CLI, "start", "--parallel", "2")
@@ -72,6 +80,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("changed", self.call(CLI, "draft", "1", fail=True))
 
     def test_resume(self):
+        """Resume a budget-blocked review without repeating development."""
         original = self.config.read_text()
         self.config.write_text(original.replace("5.0", "0.65"))
         self.call(CLI, "run", "endpoint", fail=True)
@@ -81,6 +90,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual((self.home / "1/src/result").read_text(), "ok\n")
 
     def test_retry(self):
+        """Check that a failed test triggers a corrective commit."""
         self.fake("dev", "if test -f marker; then touch result; else touch marker; fi")
         self.call(CLI, "run", "simple bug")
         self.assertIn("READY L1 2", self.call(CLI, "status"))
@@ -97,6 +107,7 @@ class Workflow(unittest.TestCase):
         )
 
     def test_qa_reject(self):
+        """Verify that QA rejection causes another implementation and review cycle."""
         self.fake(
             "codex",
             (self.root / "codex")
@@ -114,6 +125,7 @@ class Workflow(unittest.TestCase):
         self.assertEqual(len(list((self.home / "1").glob("*-*.json"))), 2)
 
     def test_invalid_report(self):
+        """Block publication when an agent returns incomplete evidence."""
         self.fake(
             "codex",
             (self.root / "codex")
@@ -125,6 +137,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("BLOCKED", self.call(CLI, "status"))
 
     def test_stale_critical_approval(self):
+        """Restore missing security evidence before pushing the approved revision."""
         import json
 
         self.call(CLI, "run", "payment", "--level", "0")
@@ -154,6 +167,7 @@ class Workflow(unittest.TestCase):
         )
 
     def test_optional_documenter(self):
+        """Include a documentation reviewer through a local workflow override."""
         import json
 
         override = self.home / "workflows"
@@ -167,6 +181,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("documenter", report["reports"])
 
     def test_escalation(self):
+        """Verify diagnosis on attempt three and provider escalation on attempt four."""
         self.fake("dev", "echo attempt >> marker")
         self.fake(
             "codex",
@@ -184,6 +199,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("missing file", (self.home / "1/request.md").read_text())
 
     def test_issue(self):
+        """Queue a GitHub issue using the simulated CLI and classify its risk."""
         self.fake("gh", 'echo \'{"title":"Payment","body":"change"}\'')
         self.call(CLI, "run", "--issue", "42", "--enqueue")
         self.assertIn("QUEUED L3", self.call(CLI, "status"))

@@ -1,3 +1,5 @@
+"""Test agent contracts, workflow rules and provider selection in isolation."""
+
 import json
 import tempfile
 import unittest
@@ -13,12 +15,16 @@ from src.squad.validation.gates import review
 
 
 class Modules(unittest.TestCase):
+    """Verify module behavior without invoking external models."""
+
     def setUp(self):
+        """Allocate a temporary configuration directory for each test."""
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name)
 
     def test_contracts(self):
+        """Reject missing inputs, malformed verdicts and invalid role names."""
         for name in ("qa", "reviewer", "security", "documenter"):
             agent = Agent(name)
             with self.subTest(name=name):
@@ -35,12 +41,14 @@ class Modules(unittest.TestCase):
             Agent("../other")
 
     def test_levels(self):
+        """Check reviewer counts and human approval defaults at every level."""
         for level in range(4):
             flow = Workflow.load(level, self.home)
             self.assertEqual(len(flow.parallel_reviews), level)
             self.assertEqual(flow.human_approval, level == 3)
 
     def test_cannot_weaken_critical(self):
+        """Ensure overrides cannot bypass critical checks or grant reviewers write access."""
         from dataclasses import replace
 
         flow = Workflow.load(3, self.home)
@@ -54,9 +62,11 @@ class Modules(unittest.TestCase):
                 replace(flow, **change).check(3)
 
     def test_parallel_review(self):
+        """Require all three reviewers to start before any can finish."""
         barrier = Barrier(3, timeout=5)
 
         def invoke(role, prompt):
+            """Synchronize simulated reviewers and return an approving verdict."""
             self.assertIn(role + ".", prompt)
             barrier.wait()
             return '{"approved":true,"evidence":["passed"]}'
@@ -66,6 +76,7 @@ class Modules(unittest.TestCase):
         self.assertEqual(list(reports), roles)
 
     def test_evidence_count(self):
+        """Reject reports with fewer evidence entries than criteria."""
         with self.assertRaises(ValueError):
             review(
                 ["qa"],
@@ -77,6 +88,7 @@ class Modules(unittest.TestCase):
             )
 
     def test_provider_permissions(self):
+        """Verify sandbox modes, model selection and invalid provider rejection."""
         cfg = {
             "timeout": 3,
             "models": {"reviewer": "test-model"},
@@ -109,6 +121,7 @@ class Modules(unittest.TestCase):
                 router.invoke("qa", "test")
 
     def test_legacy_spec(self):
+        """Confirm that older specifications load with English field names."""
         path = self.home / "spec.json"
         path.write_text('{"criterios":["a"],"objetivo":"x"}')
         self.assertEqual(json.loads(load(path)), {"criteria": ["a"], "objective": "x"})

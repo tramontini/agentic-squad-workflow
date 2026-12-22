@@ -1,9 +1,12 @@
+"""Run external commands with time limits and captured diagnostics."""
+
 import os
 import signal
 import subprocess
 
 
 def execute(args, cwd, prompt=None, timeout=60):
+    """Return trimmed stdout and stop the process group if communication is interrupted."""
     with subprocess.Popen(
         args,
         cwd=cwd,

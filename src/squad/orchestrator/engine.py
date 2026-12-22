@@ -1,3 +1,5 @@
+"""Run the task lifecycle from planning through draft publication."""
+
 import fcntl
 import json
 import sqlite3
@@ -20,7 +22,10 @@ from .workflow import Workflow
 
 
 class Job:
+    """Coordinate one persistent task and its isolated worktree."""
+
     def __init__(self, number, root, home, cfg):
+        """Connect the task record, working directory and model providers."""
         self.id = number
         self.root, self.home, self.cfg = root, home, cfg
         self.task = Task(home, number)
@@ -32,9 +37,11 @@ class Job:
         self.providers = Providers(cfg, self.tree)
 
     def reserve(self, *roles):
+        """Reserve estimated costs for all requested agent roles."""
         reserve(self.task, self.cfg, *(self.providers.route(role) for role in roles))
 
     def plan(self, row, planner):
+        """Load a saved specification or generate and atomically store a new one."""
         path = self.folder / "spec.json"
         if not path.exists():
             self.reserve(planner)
@@ -52,6 +59,7 @@ class Job:
         return load(path)
 
     def implement(self, flow, r, spec, n):
+        """Run one development attempt with any scheduled diagnosis or escalation."""
         sha = r["sha"]
         context = {"spec": json.loads(spec), "feedback": r["feedback"]}
         if n == flow.diagnose_at:
@@ -75,6 +83,7 @@ class Job:
         return sha
 
     def workflow(self):
+        """Execute development, testing and review until approval or a blocking error."""
         r = self.task.row()
         if not self.cfg["tests"] or not all(valid(cmd) for cmd in self.cfg["tests"]):
             raise ValueError(f"Configure tests in {self.home / 'config.toml'}")
@@ -128,6 +137,7 @@ class Job:
             self.task.save(feedback=json.dumps(reports, ensure_ascii=False), pending=0)
 
     def is_current(self, row):
+        """Check that the task state and evidence satisfy the active workflow."""
         flow = Workflow.load(row["level"], self.home)
         expected = "HUMAN" if flow.human_approval else "READY"
         return row["state"] == expected and current(
@@ -135,6 +145,7 @@ class Job:
         )
 
     def run(self, action, approval=None):
+        """Lock the task and handle execution, recovery or draft publication."""
         with (self.folder / "lock").open("a") as lock:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

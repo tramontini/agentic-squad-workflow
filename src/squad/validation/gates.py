@@ -1,3 +1,5 @@
+"""Run independent reviews and enforce evidence requirements."""
+
 import json
 from concurrent import futures
 
@@ -5,7 +7,10 @@ from ..registry import Agent
 
 
 def review(roles, invoke, spec, base, sha, logs):
+    """Collect concurrent verdicts from all configured review roles."""
+
     def inspect(role):
+        """Validate one review and require one evidence entry per criterion."""
         agent = Agent(role)
         raw = invoke(
             role, agent.prompt(spec=json.loads(spec), base=base, sha=sha, tests=logs)

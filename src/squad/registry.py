@@ -1,3 +1,5 @@
+"""Load agent instructions and enforce input and output contracts."""
+
 import json
 import re
 import tomllib
@@ -10,7 +12,10 @@ AGENTS = ROOT / "agents"
 
 
 class Agent:
+    """Represent one role's instructions and required data fields."""
+
     def __init__(self, role):
+        """Load the named role's contract and shared and role-specific instructions."""
         if not re.fullmatch("[a-z][a-z0-9_-]*", role):
             raise ValueError("Invalid agent name")
         self.role = role
@@ -23,6 +28,7 @@ class Agent:
         ).read_text()
 
     def prompt(self, **inputs):
+        """Check input field names and assemble the prompt with its output requirements."""
         if inputs.keys() != self.inputs:
             raise ValueError(f"Invalid inputs for {self.role}")
         text = f"{self.role}. {self.instructions}"
@@ -34,6 +40,7 @@ class Agent:
         return text + "\nInput data:\n" + json.dumps(inputs, ensure_ascii=False)
 
     def validate(self, raw):
+        """Validate the response and retain only fields declared by the contract."""
         data = parse(raw) if isinstance(raw, str) else raw
         checks = {
             "text": lambda x: isinstance(x, str) and x.strip(),

@@ -1,3 +1,5 @@
+"""Expose the task queue and workflow actions as shell commands."""
+
 import argparse
 import sqlite3
 import subprocess
@@ -26,6 +28,7 @@ parallel = 3
 
 
 def main():
+    """Parse the command and dispatch it in the current Git repository."""
     p = argparse.ArgumentParser(description="agentic-squad-workflow")
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("init")
@@ -108,6 +111,7 @@ def main():
 
 
 def entry():
+    """Convert command results and expected errors into process exit codes."""
     try:
         sys.exit(0 if main() else 1)
     except (

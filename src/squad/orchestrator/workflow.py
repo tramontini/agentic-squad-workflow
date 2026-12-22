@@ -1,3 +1,5 @@
+"""Load workflow policies and enforce mandatory checks by risk level."""
+
 import tomllib
 from dataclasses import dataclass
 
@@ -8,6 +10,8 @@ NAMES = ("minimal", "simple", "standard", "critical")
 
 @dataclass(frozen=True)
 class Workflow:
+    """Describe the agents, retry thresholds and approvals for a task."""
+
     planner: str
     implementer: str
     diagnostician: str
@@ -18,6 +22,7 @@ class Workflow:
 
     @classmethod
     def load(cls, level, home):
+        """Prefer a repository override over the bundled workflow for this level."""
         name = NAMES[level] + ".toml"
         override = home / "workflows" / name
         path = override if override.exists() else ROOT / "workflows" / name
@@ -26,6 +31,7 @@ class Workflow:
         return flow
 
     def check(self, level):
+        """Reject incompatible roles, invalid thresholds and missing approvals."""
         if self.implementer != "developer":
             raise ValueError("Only the developer can write files")
         if type(self.human_approval) is not bool or (

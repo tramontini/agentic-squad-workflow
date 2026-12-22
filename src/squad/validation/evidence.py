@@ -1,8 +1,11 @@
+"""Archive test and review results by commit for publication checks."""
+
 import json
 import time
 
 
 def record(folder, sha, logs, reports):
+    """Write a timestamped record of tests and reviewer verdicts for a commit."""
     evidence = json.dumps(
         {"sha": sha, "tests": logs, "reports": reports}, ensure_ascii=False, indent=2
     )
@@ -10,7 +13,7 @@ def record(folder, sha, logs, reports):
 
 
 def current(folder, sha, roles):
-    """Only the last recorded verdict can authorize this revision."""
+    """Verify the latest evidence against the required reviewers and criteria."""
     from ..registry import Agent
 
     paths = sorted(folder.glob(f"{sha}-*.json"))
