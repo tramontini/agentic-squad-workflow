@@ -47,12 +47,11 @@ class Job:
         path = self.folder / "spec.json"
         if not path.exists():
             self.reserve(planner)
-            memory = self.home / "memory.md"
             agent = Agent(planner)
             prompt = agent.prompt(
                 context=self.context,
                 request=row["task"],
-                memory=memory.read_text() if memory.exists() else "",
+                memory=self.context.memory,
             )
             spec = agent.validate(self.providers.invoke(planner, prompt))
             if spec["questions"]:

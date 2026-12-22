@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TOPICS = {
-    "go": r"golang|go\.mod|\w+\.go|go (?:api|service|backend)",
+    "go": r"golang|go\.mod|\w+\.go|go (?:api|service|backend)|(?:em|in|using) go",
     "python": r"python|pytest|django|fastapi|\w+\.py",
     "typescript": r"typescript|tsx?|tsconfig",
     "react": r"react(?![ -]native)",
@@ -132,11 +132,21 @@ class Context:
             raise ValueError("context_chars must be a nonnegative integer")
         self.task = task
         explicit = {key for key, pattern in TOPICS.items() if matches(pattern, task)}
-        if re.search(r"\bGo\b", task):
+        if re.search(r"\bGo\b(?! to\b)", task):
             explicit.add("go")
         if "payments" in explicit:
             explicit.add("financial-operations")
         ambient = detect(tree)
+        # Follow task-named packages only, never scan unrelated subprojects.
+        for token in re.findall(r"[A-Za-z0-9_-]+(?:/[A-Za-z0-9_.-]+)+", task):
+            folder = tree
+            for part in token.split("/")[:6]:
+                if part in {".", ".."}:
+                    break
+                folder = folder / part
+                if folder.is_symlink() or not folder.is_dir():
+                    break
+                ambient.update(detect(folder))
         if "react-native" in explicit:
             ambient.discard("react")
         self.primary = sorted(
@@ -147,6 +157,16 @@ class Context:
             ),
         )
         self.extra = sorted(ambient - explicit)
+        self.memory = ""
+        memory = home / "memory.md"
+        if (
+            memory.is_file()
+            and not memory.is_symlink()
+            and memory.stat().st_size <= 4 * self.limit
+        ):
+            text = memory.read_text().strip()
+            if len(text) <= self.limit:
+                self.memory = text
 
     def select(self, role):
         """Fit whole relevant sections into the optional character allowance."""
@@ -174,6 +194,7 @@ class Context:
                 note = self.home / "lessons" / (name + ".md")
                 if note.is_file() and not note.is_symlink():
                     paths.append(note)
+        remaining = self.limit - (len(self.memory) if role == "architect" else 0)
         result = ""
         for path in sections + paths:
             if path.stat().st_size > 4 * self.limit:
@@ -182,6 +203,6 @@ class Context:
             if path.name == "SKILL.md":
                 content = content.split("---", 2)[-1].strip()
             chunk = "\n\n" + content
-            if len(result) + len(chunk) <= self.limit:
+            if len(result) + len(chunk) <= remaining:
                 result += chunk
         return result

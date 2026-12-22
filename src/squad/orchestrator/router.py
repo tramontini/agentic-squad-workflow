@@ -6,7 +6,7 @@ import re
 def risk(text):
     """Infer a risk level from zero to three, defaulting to standard review."""
     if re.search(
-        r"balance|receivable|production|credential|pagament|payment|finance|auth|autentica|permiss|migration|migraç|seguran|security|saldo|recebíve|credencia|produção",
+        r"\b(?:pix|refunds?|chargebacks?|login|jwt|ledger|settlement|estorno|antecipação|financial)\b|balance|receivable|production|credential|pagament|payment|finance|auth|autentica|permiss|migration|migraç|seguran|security|saldo|recebíve|credencia|produção",
         text,
         re.IGNORECASE,
     ):
