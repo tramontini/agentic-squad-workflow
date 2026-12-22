@@ -11,8 +11,9 @@ from ..integrations.process import execute
 from ..providers.router import Providers
 from ..registry import Agent
 from ..storage.repository import Task
+from ..storage.specification import load
 from ..validation.contracts import valid
-from ..validation.evidence import record
+from ..validation.evidence import current, record
 from ..validation.gates import review
 from .budget import reserve
 from .workflow import Workflow
@@ -48,16 +49,30 @@ class Job:
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(spec, ensure_ascii=False, indent=2))
             tmp.replace(path)
-        saved = json.loads(path.read_text())
-        # Normalize specs written by earlier CLI versions when resuming a job.
-        for old, new in zip(
-            ("objetivo", "escopo", "restricoes", "criterios", "pedido"),
-            ("objective", "scope", "constraints", "criteria", "request"),
-            strict=True,
-        ):
-            if old in saved:
-                saved.setdefault(new, saved.pop(old))
-        return json.dumps(saved, ensure_ascii=False, indent=2)
+        return load(path)
+
+    def implement(self, flow, r, spec, n):
+        sha = r["sha"]
+        context = dict(spec=json.loads(spec), feedback=r["feedback"])
+        if n == flow.diagnose_at:
+            self.reserve(flow.diagnostician)
+            coordinator = Agent(flow.diagnostician)
+            result = coordinator.validate(
+                self.providers.invoke(flow.diagnostician, coordinator.prompt(**context))
+            )
+            context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
+        developer = Agent(flow.implementer)
+        prompt = developer.prompt(**context)
+        route = "escalation" if n >= flow.escalate_at else flow.implementer
+        self.reserve(route)
+        self.task.save(state="DEV", attempt=n)
+        self.providers.invoke(route, prompt)
+        sha = self.workspace.commit(sha, commit_message(spec, self.id, n))
+        files = self.workspace.git("diff", "--name-only", r["base"], sha).splitlines()
+        if files:
+            developer.validate({"files": files})
+        self.task.save(sha=sha, pending=1)
+        return sha
 
     def workflow(self):
         r = self.task.row()
@@ -79,29 +94,7 @@ class Job:
                 n = r["attempt"] + 1
                 if n > self.cfg["attempts"]:
                     raise ValueError("Attempt limit reached")
-                context = dict(spec=json.loads(spec), feedback=r["feedback"])
-                if n == flow.diagnose_at:
-                    self.reserve(flow.diagnostician)
-                    coordinator = Agent(flow.diagnostician)
-                    result = coordinator.validate(
-                        self.providers.invoke(
-                            flow.diagnostician, coordinator.prompt(**context)
-                        )
-                    )
-                    context["feedback"] += "\nDiagnosis: " + result["diagnosis"]
-                developer = Agent(flow.implementer)
-                prompt = developer.prompt(**context)
-                route = "escalation" if n >= flow.escalate_at else flow.implementer
-                self.reserve(route)
-                self.task.save(state="DEV", attempt=n)
-                self.providers.invoke(route, prompt)
-                sha = self.workspace.commit(sha, commit_message(spec, self.id, n))
-                files = self.workspace.git(
-                    "diff", "--name-only", r["base"], sha
-                ).splitlines()
-                if files:
-                    developer.validate({"files": files})
-                self.task.save(sha=sha, pending=1)
+                sha = self.implement(flow, r, spec, n)
             self.task.save(state="TEST")
             logs = []
             try:
@@ -134,6 +127,13 @@ class Job:
                 return
             self.task.save(feedback=json.dumps(reports, ensure_ascii=False), pending=0)
 
+    def is_current(self, row):
+        flow = Workflow.load(row["level"], self.home)
+        expected = "HUMAN" if flow.human_approval else "READY"
+        return row["state"] == expected and current(
+            self.folder, row["sha"], flow.parallel_reviews
+        )
+
     def run(self, action, approval=None):
         with (self.folder / "lock").open("a") as lock:
             try:
@@ -149,6 +149,10 @@ class Job:
                         "Requires READY or human approval via --approve SHA"
                     )
                 self.workspace.check_head(row["sha"])
+                if not self.is_current(row):
+                    raise ValueError(
+                        "Workflow requirements changed. Resume the task before publishing."
+                    )
                 print(publish(self.tree, self.workspace.branch, row["sha"]))
                 self.task.save(state="DRAFT")
                 return True
@@ -160,7 +164,9 @@ class Job:
             try:
                 if row["state"] in ("HUMAN", "READY"):
                     self.workspace.check_head(row["sha"])
-                    return True
+                    if self.is_current(row):
+                        return True
+                    self.task.save(pending=1)
                 self.workflow()
                 print(self.id, self.task.row()["state"], self.tree)
                 return True
