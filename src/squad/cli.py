@@ -8,6 +8,7 @@ import tomllib
 from functools import partial
 from pathlib import Path
 
+from .doctor import check, validate_config
 from .integrations.github import issue
 from .integrations.process import execute
 from .orchestrator.engine import Job
@@ -23,7 +24,8 @@ def main():
     p = argparse.ArgumentParser(description="agentic-squad-workflow")
     sub = p.add_subparsers(dest="action", required=True)
     sub.add_parser("init")
-    sub.add_parser("status")
+    sub.add_parser("status", help="Show queued tasks and results")
+    sub.add_parser("doctor", help="Check local prerequisites without invoking agents")
     run = sub.add_parser("run")
     run.add_argument("task", nargs="?")
     run.add_argument("--issue", type=int)
@@ -52,7 +54,13 @@ def main():
         initialize(home)
         print("Configure tests in", config)
         return True
+    if not config.exists():
+        raise ValueError("Run squad init in the target repository first.")
     cfg = tomllib.loads(config.read_text())
+    if a.action == "doctor":
+        return check(root, home, cfg)
+    if a.action != "status":
+        validate_config(cfg)
     job = partial(Job, root=root, home=home, cfg=cfg)
     with sqlite3.connect(home / "queue.db") as db:
         if a.action == "status":
