@@ -35,7 +35,8 @@ class Workflow(unittest.TestCase):
         self.config.write_text(
             self.config.read_text()
             .replace("tests = []", 'tests = [["test","-f","result"]]')
-            .replace("developer = [", 'developer = ["dev"] #')
+            .replace("# developer = [", 'developer = ["dev"] #')
+            .replace('# developer = "script"', 'developer = "script"')
         )
         self.fake("dev", "echo ok >> result")
         self.fake(
@@ -158,7 +159,7 @@ class Workflow(unittest.TestCase):
         self.assertIn("DRAFT", self.call(CLI, "status"))
         self.assertEqual(
             self.call(
-                "git", "--git-dir", str(remote), "rev-parse", "refs/heads/codex/squad-1"
+                "git", "--git-dir", str(remote), "rev-parse", "refs/heads/squad/1"
             ).strip(),
             sha,
         )

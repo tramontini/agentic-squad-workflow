@@ -34,7 +34,9 @@ class Job:
         self.folder = home / str(number)
         self.folder.mkdir(exist_ok=True)
         self.tree = self.folder / "src"
-        self.workspace = Worktree(self.tree, f"codex/squad-{number}")
+        self.workspace = Worktree(
+            self.tree, cfg.get("branch_prefix", "codex/squad-") + str(number)
+        )
 
         self.providers = Providers(cfg, self.tree)
 
@@ -119,7 +121,7 @@ class Job:
         flow = Workflow.load(r["level"], self.home)
         roles = flow.parallel_reviews
         for role in [flow.planner, flow.implementer, flow.diagnostician, *roles]:
-            self.providers.route(role)
+            self.providers.command(role)
         self.workspace.create(self.root, r["base"])
         self.workspace.check_head(r["sha"])
         self.context = Context(self.tree, r["task"], self.cfg, self.home)

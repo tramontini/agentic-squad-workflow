@@ -3,8 +3,10 @@
 import re
 
 
-def risk(text):
+def risk(text, critical_terms=()):
     """Infer a risk level from zero to three, defaulting to standard review."""
+    if any(term.casefold() in text.casefold() for term in critical_terms):
+        return 3
     if re.search(
         r"\b(?:pix|refunds?|chargebacks?|login|jwt|ledger|settlement|estorno|antecipação|financial)\b|balance|receivable|production|credential|pagament|payment|finance|auth|autentica|permiss|migration|migraç|seguran|security|saldo|recebíve|credencia|produção",
         text,

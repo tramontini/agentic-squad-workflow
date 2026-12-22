@@ -15,17 +15,7 @@ from .orchestrator.router import risk
 from .orchestrator.scheduler import start
 from .storage.repository import initialize
 
-CONFIG = """# Set each test command as an argument list.
-tests = []
-developer = [ "sh", "~/Documents/ChatGPT/pessoal/tools/deepseek/implement.sh" ]
-timeout = 900
-attempts = 4
-budget_usd = 5.0
-gpt_usd = 0.50
-deepseek_usd = 0.10
-parallel = 3
-context_chars = 6000
-"""
+TEMPLATE = Path(__file__).resolve().parents[2] / "examples/config.toml"
 
 
 def main():
@@ -58,7 +48,7 @@ def main():
     if a.action == "init":
         home.mkdir(exist_ok=True)
         if not config.exists():
-            config.write_text(CONFIG.replace("~/", str(Path.home()) + "/"))
+            config.write_text(TEMPLATE.read_text())
         initialize(home)
         print("Configure tests in", config)
         return True
@@ -89,7 +79,7 @@ def main():
             task = a.task or issue(root, a.issue)
             if not task.strip():
                 p.error("Empty request")
-            level = risk(task)
+            level = risk(task, cfg.get("critical_terms", []))
             if a.level is not None:
                 level = 3 if level == 3 else a.level
             base = execute(["git", "rev-parse", "HEAD"], root)

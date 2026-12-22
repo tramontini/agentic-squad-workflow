@@ -1,0 +1,30 @@
+# Local settings for one target repository. Set at least one test command.
+tests = []
+timeout = 900
+attempts = 4
+parallel = 3
+context_chars = 6000
+critical_terms = []
+disabled_skills = []
+branch_prefix = "squad/"
+
+# Sample estimates per call in USD. Replace these with your own assumptions.
+budget_usd = 5.0
+codex_usd = 0.50
+command_usd = 0.10
+script_usd = 0.10
+
+# Optional developer adapter. Receives a request file path as its final argument.
+# developer = ["sh", "/absolute/path/to/implement.sh"]
+
+# Optional stdin adapters. Each receives the role name as its last argument.
+# read_command = ["my-agent", "--read-only"]
+# write_command = ["my-agent", "--workspace-write"]
+
+[providers]
+default = "codex"
+# developer = "script"
+# reviewer = "command"
+
+[models]
+# reviewer = "your-installed-model"

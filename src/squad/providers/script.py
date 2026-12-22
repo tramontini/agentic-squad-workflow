@@ -1,4 +1,4 @@
-"""Bridge developer requests to the configured DeepSeek script."""
+"""Bridge developer requests to the configured file-based script."""
 
 from ..integrations.process import execute
 from ..validation.contracts import valid

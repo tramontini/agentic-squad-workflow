@@ -149,6 +149,9 @@ class Context:
                 ambient.update(detect(folder))
         if "react-native" in explicit or "react-native" in ambient:
             ambient.discard("react")
+        disabled = set(cfg.get("disabled_skills", []))
+        explicit -= disabled
+        ambient -= disabled
         self.primary = sorted(
             explicit,
             key=lambda key: (
