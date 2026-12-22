@@ -4,26 +4,23 @@ import json
 from concurrent import futures
 
 from ..registry import Agent
+from .verdict import artifacts, validate
 
 
-def review(roles, invoke, spec, base, sha, logs, context=None):
-    """Collect concurrent verdicts from all configured review roles."""
+def review(roles, invoke, spec, base, sha, logs, context=None, files=()):
+    """Collect independent verdicts for a shared, immutable set of inputs."""
+    plan = json.loads(spec)
+    sources = artifacts(logs, files)
 
     def inspect(role):
-        """Validate one review and require one evidence entry per criterion."""
+        """Check one report against the plan and the actual artifact identifiers."""
         agent = Agent(role)
-        raw = invoke(
-            role,
-            agent.prompt(
-                context=context, spec=json.loads(spec), base=base, sha=sha, tests=logs
-            ),
+        prompt = agent.prompt(
+            context=context, spec=plan, base=base, sha=sha, artifacts=sources
         )
-        data = agent.validate(raw)
-        if type(data.get("approved")) is not bool or len(
-            data.get("evidence", [])
-        ) != len(json.loads(spec)["criteria"]):
-            raise ValueError(f"Invalid report from {role}")
-        return data
+        return validate(
+            role, agent.validate(invoke(role, prompt)), plan["criteria"], logs, files
+        )
 
     with futures.ThreadPoolExecutor(max_workers=3) as pool:
         return dict(zip(roles, pool.map(inspect, roles), strict=True))

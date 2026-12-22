@@ -18,6 +18,7 @@ from ..storage.specification import load
 from ..validation.contracts import valid
 from ..validation.evidence import current, record
 from ..validation.gates import review
+from ..validation.verdict import decision
 from .budget import reserve
 from .workflow import Workflow
 
@@ -130,26 +131,42 @@ class Job:
             self.workspace.check_head(sha)
             self.task.save(state="REVIEW")
             self.reserve(*roles)
+            files = self.workspace.git(
+                "diff", "--name-only", r["base"], sha
+            ).splitlines()
             reports = review(
-                roles, self.providers.invoke, spec, r["base"], sha, logs, self.context
+                roles,
+                self.providers.invoke,
+                spec,
+                r["base"],
+                sha,
+                logs,
+                self.context,
+                files,
             )
             self.workspace.check_head(sha)
-            record(self.folder, sha, logs, reports)
-            if all(item["approved"] for item in reports.values()):
-                self.task.save(
-                    state="HUMAN" if flow.human_approval else "READY",
-                    feedback="",
-                    pending=0,
-                )
+            record(self.folder, sha, logs, reports, spec, files)
+            outcome = decision(reports, flow.human_approval)
+            if outcome == "BLOCKED":
+                reasons = [
+                    role + ": " + " ".join(item["limitations"])
+                    for role, item in reports.items()
+                    if item["verdict"] == "BLOCKED"
+                ]
+                raise ValueError("Review blocked. " + " | ".join(reasons))
+            if outcome != "REJECTED":
+                self.task.save(state=outcome, feedback="", pending=0, error="")
                 return
             self.task.save(feedback=json.dumps(reports, ensure_ascii=False), pending=0)
 
     def is_current(self, row):
-        """Check that the task state and evidence satisfy the active workflow."""
+        """Recheck the current policy, specification, test commands and evidence."""
         flow = Workflow.load(row["level"], self.home)
-        expected = "HUMAN" if flow.human_approval else "READY"
-        return row["state"] == expected and current(
-            self.folder, row["sha"], flow.parallel_reviews
+        files = self.workspace.git(
+            "diff", "--name-only", row["base"], row["sha"]
+        ).splitlines()
+        return current(
+            self.folder, row["sha"], flow, row["state"], self.cfg["tests"], files
         )
 
     def run(self, action, approval=None):

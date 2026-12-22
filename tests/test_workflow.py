@@ -42,7 +42,7 @@ class Workflow(unittest.TestCase):
             "codex",
             """case "$(cat)" in
             *Write*SDD*) echo '{"objective":"x","scope":"x","constraints":"x","commit":"feat: add task filtering","criteria":["ok"]}' ;;
-            *) echo '{"approved":true,"evidence":["ok"]}' ;;
+            *) echo '{"verdict":"APPROVED","summary":"Result file created","criteria":[{"id":"AC01","status":"PASS","expected":"Output file exists","observed":"test -f result exited successfully","evidence":["T1"]}],"limitations":[],"findings":[],"requires_human_review":false}' ;;
         esac""",
         )
         self.fake("gh", "exit 99")
@@ -115,8 +115,8 @@ class Workflow(unittest.TestCase):
             .replace(
                 "            *) echo",
                 """*qa.*) if test "$(wc -l < result)" -eq 1; then
-              echo '{"approved":false,"evidence":["incomplete"]}'
-            else echo '{"approved":true,"evidence":["ok"]}'; fi ;;
+              echo '{"verdict":"REJECTED","summary":"Missing second line","criteria":[{"id":"AC01","status":"FAIL","expected":"Two rows","observed":"Only one row appears","evidence":["D1"]}],"limitations":[],"findings":[],"requires_human_review":false}'
+            else echo '{"verdict":"APPROVED","summary":"Result file created","criteria":[{"id":"AC01","status":"PASS","expected":"Output file exists","observed":"test -f result exited successfully","evidence":["T1"]}],"limitations":[],"findings":[],"requires_human_review":false}'; fi ;;
             *) echo""",
             ),
         )
@@ -128,10 +128,7 @@ class Workflow(unittest.TestCase):
         """Block publication when an agent returns incomplete evidence."""
         self.fake(
             "codex",
-            (self.root / "codex")
-            .read_text()
-            .replace('["ok"]', "[]")
-            .replace('"criteria":[]', '"criteria":["ok"]'),
+            (self.root / "codex").read_text().replace('["T1"]', "[]"),
         )
         self.assertIn("Invalid report", self.call(CLI, "run", "endpoint", fail=True))
         self.assertIn("BLOCKED", self.call(CLI, "status"))

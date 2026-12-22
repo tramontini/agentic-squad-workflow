@@ -32,11 +32,13 @@ class Agent:
         if inputs.keys() != self.inputs:
             raise ValueError(f"Invalid inputs for {self.role}")
         text = f"{self.role}. {self.instructions}"
+        if "verdict" in self.output:
+            text += "\n" + (AGENTS / "verdicts.md").read_text()
         if context is not None:
             text += context.select(self.role)
         if self.role != "developer":
             text += (
-                "\nReturn only a JSON object. Types: text = nonempty string, list = nonempty array of nonempty strings, bool = boolean. Required fields: "
+                "\nReturn only a JSON object. Types: text = nonempty string, list = nonempty array of nonempty strings, bool = boolean, array = JSON array, strings = string array (may be empty). Required fields: "
                 + json.dumps(self.output)
             )
         return text + "\nInput data:\n" + json.dumps(inputs, ensure_ascii=False)
@@ -45,6 +47,8 @@ class Agent:
         """Validate the response and retain only fields declared by the contract."""
         data = parse(raw) if isinstance(raw, str) else raw
         checks = {
+            "array": lambda x: isinstance(x, list),
+            "strings": lambda x: x == [] or valid(x),
             "text": lambda x: isinstance(x, str) and x.strip(),
             "list": valid,
             "bool": lambda x: type(x) is bool,

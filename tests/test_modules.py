@@ -69,10 +69,17 @@ class Modules(unittest.TestCase):
             """Synchronize simulated reviewers and return an approving verdict."""
             self.assertIn(role + ".", prompt)
             barrier.wait()
-            return '{"approved":true,"evidence":["passed"]}'
+            return '{"verdict":"APPROVED","summary":"Result file created","criteria":[{"id":"AC01","status":"PASS","expected":"Output file exists","observed":"test -f result exited successfully","evidence":["T1"]}],"limitations":[],"findings":[],"requires_human_review":false}'
 
         roles = ["qa", "reviewer", "security"]
-        reports = review(roles, invoke, '{"criteria":["first"]}', "base", "sha", [])
+        reports = review(
+            roles,
+            invoke,
+            '{"criteria":["first"]}',
+            "base",
+            "sha",
+            [[["test", "-f", "result"], ""]],
+        )
         self.assertEqual(list(reports), roles)
 
     def test_evidence_count(self):
@@ -80,7 +87,9 @@ class Modules(unittest.TestCase):
         with self.assertRaises(ValueError):
             review(
                 ["qa"],
-                lambda *_: '{"approved":true,"evidence":["ok"]}',
+                lambda *_: (
+                    '{"verdict":"APPROVED","summary":"Result file created","criteria":[{"id":"AC01","status":"PASS","expected":"Output file exists","observed":"test -f result exited successfully","evidence":["T1"]}],"limitations":[],"findings":[],"requires_human_review":false}'
+                ),
                 '{"criteria":["a","b"]}',
                 "base",
                 "sha",

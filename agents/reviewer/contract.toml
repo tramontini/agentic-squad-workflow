@@ -1,5 +1,9 @@
-# Code review inputs and required output fields.
-inputs = ['spec', 'base', 'sha', 'tests']
+# reviewer verdict and required artifact inputs.
+inputs = ["spec", "base", "sha", "artifacts"]
 [output]
-approved="bool"
-evidence="list"
+verdict = "text"
+summary = "text"
+criteria = "array"
+findings = "array"
+limitations = "strings"
+requires_human_review = "bool"
