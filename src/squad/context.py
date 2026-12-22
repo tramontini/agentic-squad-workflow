@@ -48,7 +48,7 @@ RULES = {
     ),
     "frontend": (
         "qa developer reviewer documenter",
-        r"ui|frontend|browser|react|nextjs|interface",
+        r"ui|frontend|browser|react(?![ -]native)|nextjs|interface",
     ),
     "mobile": (
         "qa developer reviewer documenter",
@@ -147,7 +147,7 @@ class Context:
                 if folder.is_symlink() or not folder.is_dir():
                     break
                 ambient.update(detect(folder))
-        if "react-native" in explicit:
+        if "react-native" in explicit or "react-native" in ambient:
             ambient.discard("react")
         self.primary = sorted(
             explicit,

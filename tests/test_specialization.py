@@ -57,6 +57,7 @@ class Selection(unittest.TestCase):
         self.assertEqual(set(ctx.extra), {"typescript", "react-native", "expo"})
         self.assertIn("Mobile checks", ctx.select("qa"))
         self.assertNotIn("React browser", ctx.select("qa"))
+        self.assertNotIn("Frontend checks", ctx.select("qa"))
 
     def test_monorepo(self):
         """Use only the nested project named by the user."""
